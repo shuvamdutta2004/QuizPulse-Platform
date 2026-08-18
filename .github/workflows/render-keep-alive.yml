@@ -1,0 +1,24 @@
+name: Render Backend 24/7 Keep-Alive Cron
+
+on:
+  schedule:
+    # Runs every 10 minutes (*:00, *:10, *:20, *:30, *:40, *:50)
+    - cron: '*/10 * * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub Actions UI
+
+jobs:
+  ping-render:
+    name: Ping Render Backend Health Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Keep-Alive HTTP Request
+        run: |
+          BACKEND_URL="${{ secrets.RENDER_BACKEND_URL || 'https://quizpulse-backend.onrender.com' }}"
+          echo "Pinging $BACKEND_URL/health ..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BACKEND_URL/health")
+          echo "Response Status Code: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 400 ]; then
+            echo "✅ Render backend is UP and ACTIVE!"
+          else
+            echo "⚠️ Non-200 status code received: $HTTP_STATUS"
+          fi

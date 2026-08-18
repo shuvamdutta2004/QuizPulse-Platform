@@ -1,0 +1,78 @@
+// QuizPulse - Prisma Schema for Neon PostgreSQL
+// Documentation: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Quiz Model
+model Quiz {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  questions   Question[]
+  sessions    GameSession[]
+
+  @@map("quizzes")
+}
+
+// 2. Question Model
+model Question {
+  id         String   @id @default(cuid())
+  quizId     String
+  quiz       Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question   String
+  timeLimit  Int      @default(20)
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  options    Option[]
+
+  @@map("questions")
+}
+
+// 3. Option Model
+model Option {
+  id         String   @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  isCorrect  Boolean  @default(false)
+
+  @@map("options")
+}
+
+// 4. Game Session (Live Room) Model
+model GameSession {
+  id          String        @id @default(cuid())
+  pin         String
+  quizId      String?
+  quiz        Quiz?         @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  state       String        @default("LOBBY")
+  createdAt   DateTime      @default(now())
+  endedAt     DateTime?
+
+  participants Participant[]
+
+  @@map("game_sessions")
+}
+
+// 5. Participant & Score Model
+model Participant {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  name      String
+  score     Int         @default(0)
+  joinedAt  DateTime    @default(now())
+
+  @@map("participants")
+}
