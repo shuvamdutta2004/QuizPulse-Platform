@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const http = require('http');
 const socketio = require('socket.io');
 const cors = require('cors');
@@ -44,10 +44,13 @@ const serverHttp = http.createServer(app);
 const io = socketio(serverHttp, {
   cors: {
     origin: '*',
-    methods: ['GET', 'POST']
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    credentials: false
   },
+  transports: ['polling', 'websocket'],
   pingTimeout: 60000,
   pingInterval: 25000,
+  allowEIO3: true,
   maxHttpBufferSize: 1e8 // 100 MB buffer
 });
 
@@ -60,20 +63,20 @@ const PORT = process.env.PORT || 8080;
 serverHttp.listen(PORT, async () => {
   if (process.env.DATABASE_URL) {
     try {
-      await prisma.$connect();
-      console.log("🐘 Connected to Neon Serverless PostgreSQL Database via Prisma");
+      await prisma.();
+      console.log('Connected to Neon Serverless PostgreSQL Database via Prisma');
     } catch (err) {
-      console.error("⚠️ Neon DB Connection Warning:", err.message);
+      console.error('Neon DB Connection Warning:', err.message);
     }
   } else {
-    console.log("ℹ️ Running in in-memory room mode (DATABASE_URL not set in .env)");
+    console.log('Running in in-memory room mode (DATABASE_URL not set in .env)');
   }
 
-  console.log(`=========================================`);
-  console.log(`⚡ QuizPulse Server Running on Port: ${PORT}`);
-  console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-  console.log(`🚀 Ready for Render / Vercel / Neon deployment`);
-  console.log(`=========================================`);
+  console.log('=========================================');
+  console.log(QuizPulse Server Running on Port: );
+  console.log(Health check: http://localhost:/health);
+  console.log('Ready for Render / Vercel / Neon deployment');
+  console.log('=========================================');
 
   // Render & Cloud Keep-Alive Auto-Pinger (prevents Render free tier spin-down)
   const keepAliveUrl = process.env.RENDER_EXTERNAL_URL || process.env.BACKEND_URL || process.env.KEEP_ALIVE_URL;
@@ -81,12 +84,12 @@ serverHttp.listen(PORT, async () => {
     const https = keepAliveUrl.startsWith('https') ? require('https') : require('http');
     const PING_INTERVAL = 10 * 60 * 1000; // Every 10 minutes
     setInterval(() => {
-      https.get(`${keepAliveUrl}/health`, (res) => {
-        console.log(`[Keep-Alive Cron Ping] Pinged ${keepAliveUrl}/health -> Status: ${res.statusCode} (${new Date().toLocaleTimeString()})`);
+      https.get(${keepAliveUrl}/health, (res) => {
+        console.log([Keep-Alive Cron Ping] Pinged /health -> Status:  ());
       }).on('error', (err) => {
-        console.error(`[Keep-Alive Cron Error]: ${err.message}`);
+        console.error([Keep-Alive Cron Error]: );
       });
     }, PING_INTERVAL);
-    console.log(`⏱️ Keep-Alive Self-Pinger active for: ${keepAliveUrl} (Every 10m)`);
+    console.log(Keep-Alive Self-Pinger active for:  (Every 10m));
   }
 });

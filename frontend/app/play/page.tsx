@@ -66,7 +66,7 @@ function PlayGameContent() {
 
   const connectAndJoin = (pinToJoin: string, nameToJoin: string) => {
     const backendUrl = getBackendUrl();
-    const socket = io(backendUrl, { transports: ['websocket', 'polling'] });
+    const socket = io(backendUrl, { transports: ['polling', 'websocket'], reconnection: true, reconnectionAttempts: 5, timeout: 10000 });
     socketRef.current = socket;
 
     socket.on('connect', () => {
