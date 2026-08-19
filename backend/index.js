@@ -63,7 +63,7 @@ const PORT = process.env.PORT || 8080;
 serverHttp.listen(PORT, async () => {
   if (process.env.DATABASE_URL) {
     try {
-      await prisma.();
+      await prisma.$connect();
       console.log('Connected to Neon Serverless PostgreSQL Database via Prisma');
     } catch (err) {
       console.error('Neon DB Connection Warning:', err.message);
