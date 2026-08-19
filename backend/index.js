@@ -73,8 +73,8 @@ serverHttp.listen(PORT, async () => {
   }
 
   console.log('=========================================');
-  console.log(QuizPulse Server Running on Port: );
-  console.log(Health check: http://localhost:/health);
+  console.log('QuizPulse Server Running on Port: ' + PORT);
+  console.log('Health check: http://localhost:' + PORT + '/health');
   console.log('Ready for Render / Vercel / Neon deployment');
   console.log('=========================================');
 
@@ -84,12 +84,12 @@ serverHttp.listen(PORT, async () => {
     const https = keepAliveUrl.startsWith('https') ? require('https') : require('http');
     const PING_INTERVAL = 10 * 60 * 1000; // Every 10 minutes
     setInterval(() => {
-      https.get(${keepAliveUrl}/health, (res) => {
-        console.log([Keep-Alive Cron Ping] Pinged /health -> Status:  ());
+      https.get(keepAliveUrl + '/health', (res) => {
+        console.log('[Keep-Alive Cron Ping] Pinged ' + keepAliveUrl + '/health -> Status: ' + res.statusCode);
       }).on('error', (err) => {
-        console.error([Keep-Alive Cron Error]: );
+        console.error('[Keep-Alive Cron Error]: ' + err.message);
       });
     }, PING_INTERVAL);
-    console.log(Keep-Alive Self-Pinger active for:  (Every 10m));
+    console.log('Keep-Alive Self-Pinger active for: ' + keepAliveUrl + ' (Every 10m)');
   }
 });
