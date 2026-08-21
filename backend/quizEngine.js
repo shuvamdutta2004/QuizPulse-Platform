@@ -54,6 +54,10 @@ class QuizEngine {
 
       // ================= 1. HOST: CREATE / LAUNCH ROOM =================
       socket.on('host_create_room', (data) => {
+        if (!data || !data.hostId) {
+          socket.emit('host_create_error', { message: 'Authentication required. You must create or log in to a Host account with an ID and password to host quizzes.' });
+          return;
+        }
         const pin = this.generatePin();
         const hostSecret = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         const roomObj = {

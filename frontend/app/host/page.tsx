@@ -63,10 +63,11 @@ const DEFAULT_QUIZZES: Quiz[] = [
     ]
   }
 ];
-﻿export default function HostPage() {
+
+export default function HostPage() {
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
   const [hostUser, setHostUser] = useState<HostProfile | null>(null);
   const [hostToken, setHostToken] = useState<string | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authEmail, setAuthEmail] = useState<string>('');
   const [authPassword, setAuthPassword] = useState<string>('');
@@ -102,8 +103,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
 
   const socketRef = useRef<Socket | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const normalizeQuiz = (quiz: Quiz): Quiz => {
+﻿  const normalizeQuiz = (quiz: Quiz): Quiz => {
     return {
       ...quiz,
       title: cleanText(quiz.title),
@@ -135,6 +135,8 @@ const DEFAULT_QUIZZES: Quiz[] = [
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setAuthChecked(true);
     }
 
     try {
@@ -235,7 +237,6 @@ const DEFAULT_QUIZZES: Quiz[] = [
       setHostToken(data.token);
       setHostUser(data.host);
       localStorage.setItem('QUIZPULSE_HOST_AUTH', JSON.stringify({ token: data.token, host: data.host }));
-      setShowAuthModal(false);
       setAuthPassword('');
       fetchCloudQuizzes(data.token);
     } catch (err: any) {
@@ -255,40 +256,46 @@ const DEFAULT_QUIZZES: Quiz[] = [
   };
 
   const handleSaveQuiz = async () => {
+    if (!hostUser || !hostToken) {
+      alert('You must sign in as a host to save quizzes.');
+      return;
+    }
+
     const normalized = normalizeQuiz(editingQuiz);
     const updated = quizzes.map((q) => (q.id === normalized.id ? normalized : q));
     setQuizzes(updated);
     localStorage.setItem('QUIZPULSE_LOCAL_QUIZZES_V2', JSON.stringify(updated));
 
-    if (hostToken) {
-      try {
-        const backendUrl = getBackendUrl();
-        const res = await fetch(`${backendUrl}/host/quizzes`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${hostToken}`
-          },
-          body: JSON.stringify(normalized)
-        });
-        if (res.ok) {
-          alert('Quiz saved to your cloud account.');
-        } else {
-          alert('Quiz saved locally.');
-        }
-      } catch (e) {
+    try {
+      const backendUrl = getBackendUrl();
+      const res = await fetch(`${backendUrl}/host/quizzes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${hostToken}`
+        },
+        body: JSON.stringify(normalized)
+      });
+      if (res.ok) {
+        alert('Quiz saved to your cloud account.');
+      } else {
         alert('Quiz saved locally.');
       }
-    } else {
-      alert('Quiz saved locally. (Sign in to save directly to cloud database)');
+    } catch (e) {
+      alert('Quiz saved locally.');
     }
   };
 
   const handleCreateNewQuiz = () => {
+    if (!hostUser) {
+      alert('Please sign in to create a new quiz.');
+      return;
+    }
+
     const newQuiz: Quiz = {
       id: 'quiz_' + Date.now().toString(36),
       title: 'New Custom Quiz',
-      description: 'Created by ' + (hostUser ? hostUser.name : 'Host'),
+      description: 'Created by ' + hostUser.name,
       questions: [
         {
           question: 'Sample Question 1',
@@ -400,12 +407,22 @@ const DEFAULT_QUIZZES: Quiz[] = [
       confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
     });
 
+    socket.on('host_create_error', (data: { message: string }) => {
+      alert(data.message || 'Could not launch room.');
+      setIsLive(false);
+    });
+
     socket.on('disconnect', () => {
       setIsConnected(false);
     });
   };
 
   const handleLaunchRoom = () => {
+    if (!hostUser) {
+      alert('Host authentication required. Please sign in or register a host account to launch a live room.');
+      return;
+    }
+
     if (editingQuiz.questions.length === 0) {
       alert('Please add at least one question before launching.');
       return;
@@ -430,7 +447,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
       setIsConnected(true);
       socket.emit('host_create_room', {
         quiz: editingQuiz,
-        hostId: hostUser ? hostUser.id : null
+        hostId: hostUser.id
       });
     };
 
@@ -606,7 +623,201 @@ const DEFAULT_QUIZZES: Quiz[] = [
       console.error(err);
     }
   };
-﻿  if (isLive) {
+﻿  // ----------------------------------------------------
+  // 1. AUTHENTICATION GATE (Mandatory Host Account)
+  // ----------------------------------------------------
+  if (!authChecked) {
+    return (
+      <div className="container-responsive" style={{ maxWidth: '600px', margin: '80px auto', textAlign: 'center', padding: '0 16px' }}>
+        <p style={{ color: '#64748b', fontSize: '0.95rem' }}>Loading Host Studio...</p>
+      </div>
+    );
+  }
+
+  if (!hostUser) {
+    return (
+      <div className="container-responsive" style={{ maxWidth: '460px', margin: '48px auto', padding: '0 16px' }}>
+        <div className="card" style={{ padding: '32px 28px', border: '1px solid #e2e8f0', boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)' }}>
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+            <span style={{
+              display: 'inline-block',
+              padding: '4px 12px',
+              borderRadius: '20px',
+              backgroundColor: '#ecfdf5',
+              color: '#047857',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.5px',
+              marginBottom: '10px'
+            }}>
+              Host Authentication Required
+            </span>
+            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+              {authMode === 'login' ? 'Host Account Login' : 'Create Host Account'}
+            </h1>
+            <p style={{ color: '#64748b', fontSize: '0.88rem', lineHeight: 1.5 }}>
+              You must sign in or register with an ID and password to create quizzes and host live rooms.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '3px', marginBottom: '20px' }}>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('login'); setAuthError(null); }}
+              style={{
+                flex: 1,
+                padding: '9px',
+                borderRadius: '6px',
+                border: 'none',
+                backgroundColor: authMode === 'login' ? '#ffffff' : 'transparent',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                color: authMode === 'login' ? '#0f172a' : '#64748b',
+                cursor: 'pointer',
+                boxShadow: authMode === 'login' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('register'); setAuthError(null); }}
+              style={{
+                flex: 1,
+                padding: '9px',
+                borderRadius: '6px',
+                border: 'none',
+                backgroundColor: authMode === 'register' ? '#ffffff' : 'transparent',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                color: authMode === 'register' ? '#0f172a' : '#64748b',
+                cursor: 'pointer',
+                boxShadow: authMode === 'register' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              Register New Host
+            </button>
+          </div>
+
+          {authError && (
+            <div style={{
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#b91c1c',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              marginBottom: '16px'
+            }}>
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleHostAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {authMode === 'register' && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                  Host Display Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                  placeholder="e.g. Alex Smith"
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.95rem',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+            )}
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Email / Host ID
+              </label>
+              <input
+                type="email"
+                required
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="host@quizpulse.com"
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.95rem',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.95rem',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="btn btn-emerald btn-lg"
+              style={{ width: '100%', padding: '12px', justifyContent: 'center', marginTop: '6px', fontSize: '0.98rem' }}
+            >
+              {authLoading ? 'Processing...' : authMode === 'login' ? 'Sign In to Host Studio →' : 'Create Account & Open Studio →'}
+            </button>
+          </form>
+
+          <div style={{ marginTop: '24px', paddingTop: '18px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+            <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: '8px' }}>
+              Are you an audience participant joining a quiz?
+            </p>
+            <a
+              href="/play"
+              style={{
+                color: '#059669',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                textDecoration: 'none'
+              }}
+            >
+              Join Live Quiz with PIN (No Login Required) →
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------
+  // 2. PRESENTER VIEW (ACTIVE LIVE ROOM)
+  // ----------------------------------------------------
+  if (isLive) {
     const currentQ = editingQuiz.questions[currentQIndex] || editingQuiz.questions[0];
     const correctIndices = currentQ?.correctIndices || [0];
 
@@ -983,7 +1194,10 @@ const DEFAULT_QUIZZES: Quiz[] = [
       </div>
     );
   }
-﻿  const activeQuestion = editingQuiz.questions[activeQuestionIdx] || editingQuiz.questions[0];
+﻿  // ----------------------------------------------------
+  // 3. HOST STUDIO & BUILDER VIEW (Authenticated Only)
+  // ----------------------------------------------------
+  const activeQuestion = editingQuiz.questions[activeQuestionIdx] || editingQuiz.questions[0];
   const activeCorrectIndices = activeQuestion?.correctIndices || [0];
 
   return (
@@ -1005,35 +1219,23 @@ const DEFAULT_QUIZZES: Quiz[] = [
           <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#10b981', letterSpacing: '-0.3px' }}>
             QuizPulse Host Studio
           </span>
-          {hostUser ? (
-            <span style={{
-              fontSize: '0.85rem',
-              color: '#e2e8f0',
-              backgroundColor: '#1e293b',
-              border: '1px solid #334155',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              fontWeight: 500
-            }}>
-              Host: <strong>{hostUser.name}</strong> ({hostUser.email})
-            </span>
-          ) : (
-            <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
-              (Guest Mode — Sign in to save quizzes to cloud database)
-            </span>
-          )}
+          <span style={{
+            fontSize: '0.85rem',
+            color: '#e2e8f0',
+            backgroundColor: '#1e293b',
+            border: '1px solid #334155',
+            padding: '4px 10px',
+            borderRadius: '6px',
+            fontWeight: 500
+          }}>
+            Host: <strong>{hostUser.name}</strong> ({hostUser.email})
+          </span>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {hostUser ? (
-            <button onClick={handleHostLogout} className="btn btn-dark-pill btn-sm">
-              Sign Out
-            </button>
-          ) : (
-            <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="btn btn-emerald btn-sm">
-              Host Login / Sign Up
-            </button>
-          )}
+          <button onClick={handleHostLogout} className="btn btn-dark-pill btn-sm">
+            Sign Out
+          </button>
         </div>
       </div>
 
@@ -1348,7 +1550,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
                 My Saved Quizzes
               </h2>
               <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
-                {hostUser ? 'Cloud-synchronized with your database account.' : 'Saved in local browser memory.'}
+                Cloud-synchronized with your database account.
               </p>
             </div>
             <button onClick={handleCreateNewQuiz} className="btn btn-emerald btn-sm">
@@ -1435,16 +1637,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
             </button>
           </div>
 
-          {!hostUser ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
-              <p style={{ color: '#475569', fontWeight: 600, marginBottom: '12px' }}>
-                Please log in to your Host account to view your past hosted game reports.
-              </p>
-              <button onClick={() => { setAuthMode('login'); setShowAuthModal(true); }} className="btn btn-emerald">
-                Log In to View History
-              </button>
-            </div>
-          ) : historyLoading ? (
+          {historyLoading ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
               Loading game history...
             </div>
@@ -1506,150 +1699,6 @@ const DEFAULT_QUIZZES: Quiz[] = [
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* AUTH MODAL */}
-      {showAuthModal && (
-        <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
-          <div className="modal-card" style={{ maxWidth: '420px', width: '100%' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
-                {authMode === 'login' ? 'Host Account Login' : 'Register Host Account'}
-              </h3>
-              <button
-                onClick={() => setShowAuthModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#64748b' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '3px', marginBottom: '16px' }}>
-              <button
-                onClick={() => { setAuthMode('login'); setAuthError(null); }}
-                style={{
-                  flex: 1,
-                  padding: '8px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: authMode === 'login' ? '#ffffff' : 'transparent',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  color: authMode === 'login' ? '#0f172a' : '#64748b',
-                  cursor: 'pointer',
-                  boxShadow: authMode === 'login' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                }}
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => { setAuthMode('register'); setAuthError(null); }}
-                style={{
-                  flex: 1,
-                  padding: '8px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: authMode === 'register' ? '#ffffff' : 'transparent',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  color: authMode === 'register' ? '#0f172a' : '#64748b',
-                  cursor: 'pointer',
-                  boxShadow: authMode === 'register' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                }}
-              >
-                Register
-              </button>
-            </div>
-
-            {authError && (
-              <div style={{
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                padding: '8px 12px',
-                borderRadius: '6px',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                marginBottom: '14px'
-              }}>
-                {authError}
-              </div>
-            )}
-
-            <form onSubmit={handleHostAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {authMode === 'register' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    placeholder="e.g. Alex Smith"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.92rem'
-                    }}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
-                  Email / Host ID
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="host@quizpulse.com"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.92rem'
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.92rem'
-                  }}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="btn btn-emerald"
-                style={{ width: '100%', padding: '12px', justifyContent: 'center', marginTop: '6px', fontSize: '0.95rem' }}
-              >
-                {authLoading ? 'Processing...' : authMode === 'login' ? 'Sign In to Host Account →' : 'Create Host Account →'}
-              </button>
-            </form>
-          </div>
         </div>
       )}
     </div>
