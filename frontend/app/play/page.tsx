@@ -6,6 +6,7 @@ import { io, Socket } from 'socket.io-client';
 import confetti from 'canvas-confetti';
 import { getBackendUrl } from '@/lib/config';
 import { LeaderboardEntry } from '@/types/quiz';
+import { MedalIcon } from '@/components/MedalIcon';
 
 function PlayGameContent() {
   const searchParams = useSearchParams();
@@ -778,40 +779,7 @@ function PlayGameContent() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
-                        backgroundColor: isGold
-                          ? '#fef08a'
-                          : isSilver
-                          ? '#e2e8f0'
-                          : isBronze
-                          ? '#fed7aa'
-                          : '#f1f5f9',
-                        color: isGold
-                          ? '#854d0e'
-                          : isSilver
-                          ? '#334155'
-                          : isBronze
-                          ? '#9a3412'
-                          : '#64748b',
-                        border: isGold
-                          ? '1.5px solid #eab308'
-                          : isSilver
-                          ? '1.5px solid #94a3b8'
-                          : isBronze
-                          ? '1.5px solid #f97316'
-                          : '1px solid #cbd5e1',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.82rem',
-                        fontWeight: 900,
-                        flexShrink: 0
-                      }}>
-                        {idx + 1}
-                      </span>
+                      <MedalIcon rank={idx + 1} size={30} />
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ fontWeight: isMe ? 800 : 600, color: isMe ? '#047857' : '#0f172a' }}>
                           {entry.name}

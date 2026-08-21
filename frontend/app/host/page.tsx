@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { getBackendUrl } from '@/lib/config';
 import { Quiz, Question, LeaderboardEntry, RoomState } from '@/types/quiz';
+import { MedalIcon } from '@/components/MedalIcon';
 
 interface HostProfile {
   id: string;
@@ -1091,40 +1092,7 @@ export default function HostPage() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.85rem',
-                        fontWeight: 900,
-                        backgroundColor: isGold
-                          ? '#fef08a'
-                          : isSilver
-                          ? '#e2e8f0'
-                          : isBronze
-                          ? '#fed7aa'
-                          : '#f1f5f9',
-                        color: isGold
-                          ? '#854d0e'
-                          : isSilver
-                          ? '#334155'
-                          : isBronze
-                          ? '#9a3412'
-                          : '#64748b',
-                        border: isGold
-                          ? '1px solid #eab308'
-                          : isSilver
-                          ? '1px solid #94a3b8'
-                          : isBronze
-                          ? '1px solid #f97316'
-                          : '1px solid #cbd5e1',
-                        flexShrink: 0
-                      }}>
-                        {idx + 1}
-                      </div>
+                      <MedalIcon rank={idx + 1} size={36} />
                       <div style={{ textAlign: 'left' }}>
                         <span style={{ color: '#0f172a', fontSize: '1rem', fontWeight: 700 }}>
                           {entry.name}
