@@ -35,9 +35,9 @@ const cleanText = (str: string) => {
 
 const DEFAULT_QUIZZES: Quiz[] = [
   {
-    id: 'quiz_tech',
-    title: 'Web Technologies and Protocols',
-    description: 'Modern web architecture, protocols, and distributed systems.',
+    id: 'quiz_demo',
+    title: 'Demo Quiz',
+    description: 'Sample interactive demo quiz to test live hosting and participant joining.',
     questions: [
       {
         question: 'What is the primary protocol used by Socket.io for bidirectional real-time communication?',
@@ -54,67 +54,11 @@ const DEFAULT_QUIZZES: Quiz[] = [
         correctIndices: [0, 1, 3]
       },
       {
-        question: 'In database systems, what does a TTL index automatically perform?',
-        timeLimit: 20,
-        points: 1000,
-        options: ['Deletes expired documents', 'Encrypts storage', 'Reindexes primary keys', 'Balances shards'],
-        correctIndices: [0]
-      },
-      {
-        question: 'Which of the following is a non-blocking, event-driven JavaScript runtime?',
-        timeLimit: 15,
-        points: 1000,
-        options: ['Apache Tomcat', 'Node.js', 'Nginx Core', 'Django WSGI'],
-        correctIndices: [1]
-      }
-    ]
-  },
-  {
-    id: 'quiz_general',
-    title: 'General Knowledge and Science',
-    description: 'Engaging general trivia for team icebreakers.',
-    questions: [
-      {
         question: 'What is the fastest animal on land?',
         timeLimit: 15,
         points: 1000,
         options: ['Cheetah', 'Pronghorn', 'Lion', 'Peregrine Falcon'],
         correctIndices: [0]
-      },
-      {
-        question: 'Which planet in our solar system is known as the "Red Planet"?',
-        timeLimit: 15,
-        points: 1000,
-        options: ['Jupiter', 'Venus', 'Mars', 'Mercury'],
-        correctIndices: [2]
-      },
-      {
-        question: 'How many milliseconds are in one second?',
-        timeLimit: 15,
-        points: 1000,
-        options: ['100 ms', '500 ms', '1,000 ms', '10,000 ms'],
-        correctIndices: [2]
-      }
-    ]
-  },
-  {
-    id: 'quiz_team',
-    title: 'Team Meeting Icebreaker',
-    description: 'Quick questions before all-hands meetings.',
-    questions: [
-      {
-        question: 'Which country invented the concept of coffee breaks ("Fika")?',
-        timeLimit: 15,
-        points: 1000,
-        options: ['Italy', 'Sweden', 'Brazil', 'Ethiopia'],
-        correctIndices: [1]
-      },
-      {
-        question: 'What percentage of human communication is estimated to be non-verbal?',
-        timeLimit: 15,
-        points: 1000,
-        options: ['20-30%', '40-50%', '70-93%', '99%'],
-        correctIndices: [2]
       }
     ]
   }
@@ -194,7 +138,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
     }
 
     try {
-      const saved = localStorage.getItem('QUIZPULSE_LOCAL_QUIZZES');
+      const saved = localStorage.getItem('QUIZPULSE_LOCAL_QUIZZES_V2');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -314,7 +258,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
     const normalized = normalizeQuiz(editingQuiz);
     const updated = quizzes.map((q) => (q.id === normalized.id ? normalized : q));
     setQuizzes(updated);
-    localStorage.setItem('QUIZPULSE_LOCAL_QUIZZES', JSON.stringify(updated));
+    localStorage.setItem('QUIZPULSE_LOCAL_QUIZZES_V2', JSON.stringify(updated));
 
     if (hostToken) {
       try {
@@ -375,7 +319,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
     setActiveQuizId(remaining[0].id);
     setEditingQuiz(remaining[0]);
     setActiveQuestionIdx(0);
-    localStorage.setItem('QUIZPULSE_LOCAL_QUIZZES', JSON.stringify(remaining));
+    localStorage.setItem('QUIZPULSE_LOCAL_QUIZZES_V2', JSON.stringify(remaining));
 
     if (hostToken) {
       try {
