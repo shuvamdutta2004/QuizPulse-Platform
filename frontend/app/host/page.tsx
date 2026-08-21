@@ -158,6 +158,20 @@ export default function HostPage() {
     }
   };
 
+  // Generate or retrieve unique host identity
+  const getHostIdentity = (): string => {
+    if (typeof window === 'undefined') return 'default';
+    let hostId = localStorage.getItem('QUIZPULSE_HOST_ID');
+    if (!hostId) {
+      hostId = 'host_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+      localStorage.setItem('QUIZPULSE_HOST_ID', hostId);
+    }
+    return hostId;
+  };
+
+  const getQuizzesStorageKey = (hostId: string) => `QUIZPULSE_HOST_QUIZZES_${hostId}`;
+  const getSessionStorageKey = (hostId: string) => `QUIZPULSE_HOST_SESSION_${hostId}`;
+
   // Normalize questions helper (ensures correctIndices array exists)
   const normalizeQuiz = (quiz: Quiz): Quiz => {
     return {
@@ -181,7 +195,9 @@ export default function HostPage() {
   // Load saved quizzes and check for active host session on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('QUIZPULSE_HOST_QUIZZES');
+      const hostId = getHostIdentity();
+      
+      const saved = localStorage.getItem(getQuizzesStorageKey(hostId));
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -191,15 +207,22 @@ export default function HostPage() {
           setEditingQuiz(normalized[0]);
           setActiveQuestionIdx(0);
         }
+      } else {
+        // First time for this host - initialize with default quizzes
+        const normalizedDefaults = DEFAULT_QUIZZES.map(normalizeQuiz);
+        setQuizzes(normalizedDefaults);
+        setActiveQuizId(normalizedDefaults[0].id);
+        setEditingQuiz(normalizedDefaults[0]);
+        setActiveQuestionIdx(0);
+        localStorage.setItem(getQuizzesStorageKey(hostId), JSON.stringify(normalizedDefaults));
       }
 
       // Check for active host session
-      const hostSession = localStorage.getItem('QUIZPULSE_HOST_SESSION');
+      const hostSession = localStorage.getItem(getSessionStorageKey(hostId));
       if (hostSession) {
         const parsedSession = JSON.parse(hostSession);
         if (parsedSession && parsedSession.pin && parsedSession.hostSecret) {
           setHasActiveHostSession(parsedSession);
-          // Automatically attempt to reconnect to the active host room
           handleReconnectRoom(parsedSession.pin, parsedSession.hostSecret);
         }
       }
@@ -209,9 +232,10 @@ export default function HostPage() {
   }, []);
 
   const saveQuizzes = (updated: Quiz[]) => {
+    const hostId = getHostIdentity();
     const normalized = updated.map(normalizeQuiz);
     setQuizzes(normalized);
-    localStorage.setItem('QUIZPULSE_HOST_QUIZZES', JSON.stringify(normalized));
+    localStorage.setItem(getQuizzesStorageKey(hostId), JSON.stringify(normalized));
   };
 
   const handleSelectQuiz = (quiz: Quiz) => {
@@ -392,7 +416,7 @@ export default function HostPage() {
     socket.on('quiz_finished', (data: { leaderboard: LeaderboardEntry[] }) => {
       setLeaderboard(data.leaderboard);
       setRoomState('FINISHED');
-      localStorage.removeItem('QUIZPULSE_HOST_SESSION');
+      localStorage.removeItem(getSessionStorageKey(getHostIdentity()));
       setHasActiveHostSession(null);
       confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
     });
@@ -427,7 +451,7 @@ export default function HostPage() {
       setRoomPin(data.pin);
       if (data.hostSecret) {
         setHostSecret(data.hostSecret);
-        localStorage.setItem('QUIZPULSE_HOST_SESSION', JSON.stringify({ pin: data.pin, hostSecret: data.hostSecret }));
+        localStorage.setItem(getSessionStorageKey(getHostIdentity()), JSON.stringify({ pin: data.pin, hostSecret: data.hostSecret }));
         setHasActiveHostSession({ pin: data.pin, hostSecret: data.hostSecret });
       }
       setIsLive(true);
@@ -484,12 +508,12 @@ export default function HostPage() {
         setIsAnswerRevealed(true);
       }
       setIsLive(true);
-      localStorage.setItem('QUIZPULSE_HOST_SESSION', JSON.stringify({ pin: data.pin, hostSecret: data.hostSecret }));
+      localStorage.setItem(getSessionStorageKey(getHostIdentity()), JSON.stringify({ pin: data.pin, hostSecret: data.hostSecret }));
       setHasActiveHostSession({ pin: data.pin, hostSecret: data.hostSecret });
     });
 
     socket.on('host_reconnect_error', () => {
-      localStorage.removeItem('QUIZPULSE_HOST_SESSION');
+      localStorage.removeItem(getSessionStorageKey(getHostIdentity()));
       setHasActiveHostSession(null);
       setIsLive(false);
     });
@@ -576,7 +600,7 @@ export default function HostPage() {
       socketRef.current.disconnect();
     }
     if (timerRef.current) clearInterval(timerRef.current);
-    localStorage.removeItem('QUIZPULSE_HOST_SESSION');
+    localStorage.removeItem(getSessionStorageKey(getHostIdentity()));
     setHasActiveHostSession(null);
     setIsLive(false);
   };
@@ -1087,7 +1111,7 @@ export default function HostPage() {
             </button>
             <button
               onClick={() => {
-                localStorage.removeItem('QUIZPULSE_HOST_SESSION');
+                localStorage.removeItem(getSessionStorageKey(getHostIdentity()));
                 setHasActiveHostSession(null);
               }}
               className="btn btn-outline btn-sm"
