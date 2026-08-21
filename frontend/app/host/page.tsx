@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
@@ -119,8 +119,7 @@ const DEFAULT_QUIZZES: Quiz[] = [
     ]
   }
 ];
-
-export default function HostPage() {
+﻿export default function HostPage() {
   const [hostUser, setHostUser] = useState<HostProfile | null>(null);
   const [hostToken, setHostToken] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
@@ -329,15 +328,15 @@ export default function HostPage() {
           body: JSON.stringify(normalized)
         });
         if (res.ok) {
-          alert('✓ Quiz saved to your Neon Database cloud account!');
+          alert('Quiz saved to your cloud account.');
         } else {
-          alert('✓ Quiz saved locally.');
+          alert('Quiz saved locally.');
         }
       } catch (e) {
-        alert('✓ Quiz saved locally.');
+        alert('Quiz saved locally.');
       }
     } else {
-      alert('✓ Quiz saved locally. (Tip: Sign in to save directly to Neon DB cloud)');
+      alert('Quiz saved locally. (Sign in to save directly to cloud database)');
     }
   };
 
@@ -435,8 +434,7 @@ export default function HostPage() {
     updatedQuestions[qIdx] = { ...q, correctIndices: current };
     setEditingQuiz({ ...editingQuiz, questions: updatedQuestions });
   };
-
-  const setupSocketListeners = (socket: Socket) => {
+﻿  const setupSocketListeners = (socket: Socket) => {
     socket.on('player_list_update', (data: { players: Array<{ name: string; score: number; avgTimeMs?: number }> }) => {
       setPlayers(data.players || []);
     });
@@ -664,8 +662,7 @@ export default function HostPage() {
       console.error(err);
     }
   };
-
-  if (isLive) {
+﻿  if (isLive) {
     const currentQ = editingQuiz.questions[currentQIndex] || editingQuiz.questions[0];
     const correctIndices = currentQ?.correctIndices || [0];
 
@@ -681,28 +678,28 @@ export default function HostPage() {
           borderRadius: '12px',
           marginBottom: '20px',
           flexWrap: 'wrap',
-          gap: '10px'
+          gap: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
-              Room PIN:
+              ROOM PIN:
             </span>
-            <span style={{ fontSize: '1.4rem', fontWeight: 800, color: '#10b981', letterSpacing: '0.1em' }}>
+            <span style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10b981', letterSpacing: '0.08em' }}>
               #{roomPin}
             </span>
-            <button onClick={handleOpenQrModal} className="btn btn-outline btn-sm" style={{ borderColor: '#334155', color: '#f8fafc' }}>
-              📱 QR Code
+            <button onClick={handleOpenQrModal} className="btn btn-dark-pill btn-sm">
+              QR Code
             </button>
-            <button onClick={handleCopyInviteLink} className="btn btn-outline btn-sm" style={{ borderColor: '#334155', color: '#f8fafc' }}>
-              {isCopied ? '✓ Copied' : '🔗 Copy Link'}
+            <button onClick={handleCopyInviteLink} className="btn btn-dark-pill btn-sm">
+              {isCopied ? 'Link Copied' : 'Copy Link'}
             </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '0.88rem', color: '#cbd5e1' }}>
-              👥 <strong>{players.length}</strong> Players
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <span style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: 600 }}>
+              {players.length} {players.length === 1 ? 'Player' : 'Players'}
             </span>
-            <button onClick={handleEndRoom} className="btn btn-danger btn-sm">
+            <button onClick={handleEndRoom} className="btn btn-dark-danger btn-sm">
               End Room
             </button>
           </div>
@@ -722,33 +719,33 @@ export default function HostPage() {
               flexDirection: 'column',
               alignItems: 'center',
               backgroundColor: '#f8fafc',
-              padding: '20px 32px',
+              padding: '24px 36px',
               borderRadius: '16px',
               border: '2px dashed #cbd5e1',
               marginBottom: '28px'
             }}>
-              <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Scan QR or Join via PIN</span>
-              <span style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0f172a', letterSpacing: '0.12em', margin: '4px 0' }}>
+              <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Join PIN</span>
+              <span style={{ fontSize: '2.8rem', fontWeight: 900, color: '#0f172a', letterSpacing: '0.12em', margin: '4px 0' }}>
                 {roomPin}
               </span>
               <button onClick={handleOpenQrModal} className="btn btn-emerald btn-sm" style={{ marginTop: '8px' }}>
-                Show QR Code
+                Display QR Code
               </button>
             </div>
 
             <div style={{ maxWidth: '600px', margin: '0 auto 32px auto' }}>
-              <h4 style={{ fontSize: '0.9rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>
-                Joined Players ({players.length})
+              <h4 style={{ fontSize: '0.85rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>
+                Connected Players ({players.length})
               </h4>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
                 {players.length === 0 ? (
                   <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.9rem' }}>
-                    No players joined yet. Invite your audience to scan the QR code!
+                    No players joined yet. Have participants scan the QR code to join.
                   </span>
                 ) : (
                   players.map((p, idx) => (
-                    <span key={idx} className="badge badge-blue" style={{ fontSize: '0.85rem', padding: '6px 12px' }}>
-                      👤 {p.name}
+                    <span key={idx} className="badge badge-blue" style={{ fontSize: '0.88rem', padding: '6px 14px', borderRadius: '20px' }}>
+                      {p.name}
                     </span>
                   ))
                 )}
@@ -758,7 +755,7 @@ export default function HostPage() {
             <button
               onClick={() => handleStartQuestion(0)}
               className="btn btn-emerald btn-lg"
-              style={{ padding: '14px 40px', fontSize: '1.1rem' }}
+              style={{ padding: '14px 44px', fontSize: '1.08rem' }}
             >
               Start Live Quiz (Question 1) →
             </button>
@@ -777,7 +774,7 @@ export default function HostPage() {
                 </span>
                 {correctIndices.length > 1 && (
                   <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2563eb', backgroundColor: '#eff6ff', padding: '3px 8px', borderRadius: '4px' }}>
-                    Multi-Choice Correct
+                    Multiple Correct Answers
                   </span>
                 )}
               </div>
@@ -849,7 +846,7 @@ export default function HostPage() {
                           {labels[idx]}
                         </span>
                         <span>{opt}</span>
-                        {isCorrect && <span style={{ color: '#059669', fontWeight: 900 }}>✓ Correct</span>}
+                        {isCorrect && <span style={{ color: '#059669', fontWeight: 800, fontSize: '0.85rem' }}>Correct</span>}
                       </div>
                       <span style={{ fontWeight: 800, color: '#475569', fontSize: '0.9rem' }}>
                         {votes} ({pct}%)
@@ -863,12 +860,12 @@ export default function HostPage() {
             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '32px' }}>
               {!isAnswerRevealed ? (
                 <button onClick={handleRevealAnswer} className="btn btn-emerald btn-lg">
-                  Reveal Correct Answer ✓
+                  Reveal Correct Answer
                 </button>
               ) : (
                 <>
                   <button onClick={handleShowLeaderboard} className="btn btn-outline btn-lg">
-                    Show Live Leaderboard 🏆
+                    Show Leaderboard
                   </button>
                   {currentQIndex < editingQuiz.questions.length - 1 ? (
                     <button onClick={() => handleStartQuestion(currentQIndex + 1)} className="btn btn-primary btn-lg">
@@ -876,7 +873,7 @@ export default function HostPage() {
                     </button>
                   ) : (
                     <button onClick={handleFinishQuiz} className="btn btn-emerald btn-lg">
-                      Finish Quiz & Reveal Podium 🏅
+                      Finish Quiz & Final Podium
                     </button>
                   )}
                 </>
@@ -888,7 +885,7 @@ export default function HostPage() {
         {roomState === 'LEADERBOARD' && (
           <div className="card" style={{ padding: '32px', textAlign: 'center' }}>
             <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
-              🏆 Live Speed Leaderboard
+              Live Speed Leaderboard
             </h2>
             <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '24px' }}>
               After Question {currentQIndex + 1} of {editingQuiz.questions.length}
@@ -910,15 +907,15 @@ export default function HostPage() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '1.1rem' }}>
-                      {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#475569', minWidth: '24px' }}>
+                      #{idx + 1}
                     </span>
                     <span style={{ color: '#0f172a' }}>{entry.name}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                     {entry.avgTimeMs ? (
                       <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
-                        ⚡ {(entry.avgTimeMs / 1000).toFixed(2)}s avg
+                        {(entry.avgTimeMs / 1000).toFixed(2)}s avg
                       </span>
                     ) : null}
                     <span style={{ color: '#059669', fontSize: '1.05rem', fontWeight: 800 }}>
@@ -936,7 +933,7 @@ export default function HostPage() {
                 </button>
               ) : (
                 <button onClick={handleFinishQuiz} className="btn btn-emerald btn-lg">
-                  Final Winner Podium 🏅
+                  Final Winner Podium
                 </button>
               )}
             </div>
@@ -946,42 +943,39 @@ export default function HostPage() {
         {roomState === 'FINISHED' && (
           <div className="card" style={{ padding: '40px 24px', textAlign: 'center' }}>
             <h1 style={{ fontSize: '2.4rem', fontWeight: 900, color: '#0f172a', marginBottom: '8px' }}>
-              🎉 Quiz Completed!
+              Quiz Completed
             </h1>
             <p style={{ color: '#64748b', fontSize: '1rem', marginBottom: '32px' }}>
-              Results and player standings have been saved to your Neon Database history.
+              Results and player standings have been saved to your session history.
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: '16px', maxWidth: '600px', margin: '0 auto 40px auto' }}>
               {leaderboard[1] && (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '1.5rem', marginBottom: '4px' }}>🥈</span>
                   <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>{leaderboard[1].name}</span>
                   <span style={{ color: '#059669', fontWeight: 700, fontSize: '0.85rem' }}>{leaderboard[1].score} pts</span>
                   <div style={{ width: '100%', height: '90px', backgroundColor: '#e2e8f0', borderRadius: '8px 8px 0 0', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#475569' }}>
-                    2nd
+                    2nd Place
                   </div>
                 </div>
               )}
 
               {leaderboard[0] && (
                 <div style={{ flex: 1.2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '2.2rem', marginBottom: '4px' }}>👑</span>
                   <span style={{ fontWeight: 900, color: '#0f172a', fontSize: '1.15rem' }}>{leaderboard[0].name}</span>
                   <span style={{ color: '#059669', fontWeight: 800, fontSize: '1rem' }}>{leaderboard[0].score} pts</span>
                   <div style={{ width: '100%', height: '130px', backgroundColor: '#fef08a', borderRadius: '8px 8px 0 0', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#854d0e', fontSize: '1.3rem' }}>
-                    1st
+                    Winner (1st)
                   </div>
                 </div>
               )}
 
               {leaderboard[2] && (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '1.5rem', marginBottom: '4px' }}>🥉</span>
                   <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem' }}>{leaderboard[2].name}</span>
                   <span style={{ color: '#059669', fontWeight: 700, fontSize: '0.85rem' }}>{leaderboard[2].score} pts</span>
                   <div style={{ width: '100%', height: '65px', backgroundColor: '#fed7aa', borderRadius: '8px 8px 0 0', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#9a3412' }}>
-                    3rd
+                    3rd Place
                   </div>
                 </div>
               )}
@@ -1019,7 +1013,7 @@ export default function HostPage() {
                 }}>
                   <img
                     src={qrDataUrl}
-                    alt={`QR Code to join Room #${roomPin}`}
+                    alt={`QR Code for Room #${roomPin}`}
                     style={{ width: '220px', height: '220px', display: 'block', margin: '0 auto' }}
                   />
                 </div>
@@ -1028,12 +1022,12 @@ export default function HostPage() {
               )}
 
               <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '18px', fontWeight: 500 }}>
-                Scan with any smartphone camera to open and join immediately. No login needed!
+                Scan with any smartphone camera to open and join immediately. No login required.
               </p>
 
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
                 <button onClick={handleCopyInviteLink} className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }}>
-                  {isCopied ? '✓ Link Copied' : 'Copy Direct Link'}
+                  {isCopied ? 'Link Copied' : 'Copy Direct Link'}
                 </button>
                 <button onClick={() => setShowQrModal(false)} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
                   Done
@@ -1045,42 +1039,50 @@ export default function HostPage() {
       </div>
     );
   }
-
-  const activeQuestion = editingQuiz.questions[activeQuestionIdx] || editingQuiz.questions[0];
+﻿  const activeQuestion = editingQuiz.questions[activeQuestionIdx] || editingQuiz.questions[0];
   const activeCorrectIndices = activeQuestion?.correctIndices || [0];
 
   return (
     <div className="container-responsive" style={{ maxWidth: '1100px', margin: '24px auto', padding: '0 16px' }}>
+      {/* Top Host Account Header with High-Contrast Dark Controls */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         backgroundColor: '#0f172a',
         color: '#ffffff',
-        padding: '14px 20px',
+        padding: '14px 22px',
         borderRadius: '12px',
         marginBottom: '20px',
         flexWrap: 'wrap',
         gap: '12px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#10b981' }}>
-            ⚡ QuizPulse Host Studio
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#10b981', letterSpacing: '-0.3px' }}>
+            QuizPulse Host Studio
           </span>
           {hostUser ? (
-            <span style={{ fontSize: '0.88rem', color: '#cbd5e1', backgroundColor: '#1e293b', padding: '4px 10px', borderRadius: '6px' }}>
-              👤 <strong>{hostUser.name}</strong> ({hostUser.email})
+            <span style={{
+              fontSize: '0.85rem',
+              color: '#e2e8f0',
+              backgroundColor: '#1e293b',
+              border: '1px solid #334155',
+              padding: '4px 10px',
+              borderRadius: '6px',
+              fontWeight: 500
+            }}>
+              Host: <strong>{hostUser.name}</strong> ({hostUser.email})
             </span>
           ) : (
             <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
-              (Guest Mode — Sign in to save quizzes to Neon DB)
+              (Guest Mode — Sign in to save quizzes to cloud database)
             </span>
           )}
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {hostUser ? (
-            <button onClick={handleHostLogout} className="btn btn-outline btn-sm" style={{ color: '#f8fafc', borderColor: '#334155' }}>
+            <button onClick={handleHostLogout} className="btn btn-dark-pill btn-sm">
               Sign Out
             </button>
           ) : (
@@ -1091,6 +1093,7 @@ export default function HostPage() {
         </div>
       </div>
 
+      {/* Active Room Resume Banner */}
       {hasActiveHostSession && !isLive && (
         <div style={{
           backgroundColor: '#eff6ff',
@@ -1105,7 +1108,7 @@ export default function HostPage() {
           gap: '10px'
         }}>
           <div>
-            <span style={{ fontWeight: 800, color: '#1e40af' }}>🟢 Active Room #{hasActiveHostSession.pin} in Progress</span>
+            <span style={{ fontWeight: 800, color: '#1e40af' }}>Active Room #{hasActiveHostSession.pin} in Progress</span>
             <p style={{ margin: 0, fontSize: '0.85rem', color: '#3b82f6' }}>
               You have an active presenter session running on the server.
             </p>
@@ -1130,27 +1133,31 @@ export default function HostPage() {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
-        <button
-          onClick={() => setActiveTab('builder')}
-          className={`btn btn-sm ${activeTab === 'builder' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          ✏️ Quiz Builder & Presenter
-        </button>
-        <button
-          onClick={() => setActiveTab('library')}
-          className={`btn btn-sm ${activeTab === 'library' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          📁 My Quiz Library ({quizzes.length})
-        </button>
-        <button
-          onClick={() => { setActiveTab('history'); fetchCloudHistory(); }}
-          className={`btn btn-sm ${activeTab === 'history' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          📊 Host History & Reports
-        </button>
+      {/* Sleek SaaS Segmented Tabs */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="saas-tabs">
+          <button
+            onClick={() => setActiveTab('builder')}
+            className={`saas-tab-btn ${activeTab === 'builder' ? 'active' : ''}`}
+          >
+            Quiz Builder
+          </button>
+          <button
+            onClick={() => setActiveTab('library')}
+            className={`saas-tab-btn ${activeTab === 'library' ? 'active' : ''}`}
+          >
+            My Quizzes ({quizzes.length})
+          </button>
+          <button
+            onClick={() => { setActiveTab('history'); fetchCloudHistory(); }}
+            className={`saas-tab-btn ${activeTab === 'history' ? 'active' : ''}`}
+          >
+            Session History
+          </button>
+        </div>
       </div>
 
+      {/* TAB 1: QUIZ BUILDER */}
       {activeTab === 'builder' && (
         <div className="host-builder-grid" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '20px', alignItems: 'start' }}>
           <div className="card" style={{ padding: '16px' }}>
@@ -1283,7 +1290,7 @@ export default function HostPage() {
                       className="btn btn-danger btn-sm"
                       style={{ padding: '3px 8px', fontSize: '0.75rem' }}
                     >
-                      Delete Q
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -1310,7 +1317,7 @@ export default function HostPage() {
                 />
 
                 <div style={{ marginBottom: '8px', fontSize: '0.82rem', fontWeight: 700, color: '#64748b' }}>
-                  OPTIONS (Click checkmark to toggle correct answers):
+                  OPTIONS:
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1376,7 +1383,7 @@ export default function HostPage() {
                             cursor: 'pointer'
                           }}
                         >
-                          {isCorrect ? '✓ Correct' : 'Mark Correct'}
+                          {isCorrect ? 'Correct' : 'Mark Correct'}
                         </button>
                       </div>
                     );
@@ -1388,6 +1395,7 @@ export default function HostPage() {
         </div>
       )}
 
+      {/* TAB 2: MY QUIZ LIBRARY */}
       {activeTab === 'library' && (
         <div className="card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -1396,7 +1404,7 @@ export default function HostPage() {
                 My Saved Quizzes
               </h2>
               <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
-                {hostUser ? 'Cloud-synchronized with your Neon PostgreSQL account.' : 'Saved in local browser memory.'}
+                {hostUser ? 'Cloud-synchronized with your database account.' : 'Saved in local browser memory.'}
               </p>
             </div>
             <button onClick={handleCreateNewQuiz} className="btn btn-emerald btn-sm">
@@ -1457,7 +1465,7 @@ export default function HostPage() {
                     onClick={() => handleDeleteQuiz(quiz.id)}
                     className="btn btn-danger btn-sm"
                   >
-                    🗑
+                    Delete
                   </button>
                 </div>
               </div>
@@ -1466,19 +1474,20 @@ export default function HostPage() {
         </div>
       )}
 
+      {/* TAB 3: HOST HISTORY & REPORTS */}
       {activeTab === 'history' && (
         <div className="card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <div>
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a' }}>
-                Hosted Quiz History & Reports
+                Hosted Quiz History
               </h2>
               <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
                 Review previous live rooms, participant turnouts, and podium winners.
               </p>
             </div>
             <button onClick={fetchCloudHistory} className="btn btn-outline btn-sm">
-              🔄 Refresh
+              Refresh History
             </button>
           </div>
 
@@ -1493,7 +1502,7 @@ export default function HostPage() {
             </div>
           ) : historyLoading ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
-              Loading game history from Neon Database...
+              Loading game history...
             </div>
           ) : gameHistory.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
@@ -1522,7 +1531,7 @@ export default function HostPage() {
                       <span className="badge badge-blue">PIN #{item.pin}</span>
                     </div>
                     <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                      📅 {new Date(item.createdAt).toLocaleDateString()} at {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • 👥 {item.totalPlayers} Players
+                      {new Date(item.createdAt).toLocaleDateString()} at {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {item.totalPlayers} Players
                     </span>
                   </div>
 
@@ -1542,7 +1551,7 @@ export default function HostPage() {
                             fontWeight: 700
                           }}
                         >
-                          <span>{winner.rank === 1 ? '🥇' : winner.rank === 2 ? '🥈' : '🥉'}</span>
+                          <span style={{ color: '#475569' }}>#{winner.rank}</span>
                           <span style={{ color: '#0f172a' }}>{winner.name}</span>
                           <span style={{ color: '#059669' }}>({winner.score} pts)</span>
                         </div>
@@ -1556,6 +1565,7 @@ export default function HostPage() {
         </div>
       )}
 
+      {/* AUTH MODAL */}
       {showAuthModal && (
         <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
           <div className="modal-card" style={{ maxWidth: '420px', width: '100%' }} onClick={(e) => e.stopPropagation()}>

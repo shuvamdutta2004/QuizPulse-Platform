@@ -460,7 +460,7 @@ function PlayGameContent() {
             ⏱
           </div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
-            Time&apos;s Up
+            Time's Up
           </h2>
           <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '24px' }}>
             {selectedOptionsRef.current.length > 0
