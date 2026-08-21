@@ -1,5 +1,7 @@
 // Realtime Quiz Engine for QuizPulse (1,000+ Concurrent Players Supported)
-// Features: Multi-Selection Submission, Divided Multi-Correct Scoring, Speed Tracking
+// Features: Multi-Selection Submission, Divided Multi-Correct Scoring, Speed Tracking, Neon DB History
+
+const { prisma } = require('./prisma/client');
 
 class QuizEngine {
   constructor(io) {
@@ -18,6 +20,34 @@ class QuizEngine {
     return pin;
   }
 
+  async saveSessionToDatabase(room) {
+    if (!process.env.DATABASE_URL || !room) return;
+    try {
+      const finalPlayers = Array.from(room.players.values());
+      await prisma.gameSession.create({
+        data: {
+          pin: room.pin,
+          hostId: room.hostId || null,
+          hostSecret: room.hostSecret || null,
+          quizId: room.quiz?.id || null,
+          quizTitle: room.quiz?.title || 'Live Quiz',
+          state: 'FINISHED',
+          endedAt: new Date(),
+          participants: {
+            create: finalPlayers.map((p) => ({
+              name: p.name,
+              score: p.score,
+              avgTimeMs: p.avgTimeMs || (p.answersSubmittedCount > 0 ? Math.round(p.totalResponseTimeMs / p.answersSubmittedCount) : 0)
+            }))
+          }
+        }
+      });
+      console.log(`[DB] Saved Game Session #${room.pin} to Neon DB for Host: ${room.hostId || 'Guest'}`);
+    } catch (err) {
+      console.error('[DB Session Save Warning]:', err.message);
+    }
+  }
+
   setupSocketEvents() {
     this.io.on('connection', (socket) => {
       console.log(`[Socket] Connected: ${socket.id}`);
@@ -29,6 +59,7 @@ class QuizEngine {
         const roomObj = {
           pin,
           hostSecret,
+          hostId: data.hostId || null,
           hostSocketId: socket.id,
           hostConnected: true,
           hostDisconnectTimer: null,
@@ -47,7 +78,7 @@ class QuizEngine {
         this.socketToRoom.set(socket.id, { pin, role: 'host' });
         socket.join(pin);
 
-        console.log(`[Host] Created Room #${pin} for Quiz: "${data.quiz.title}"`);
+        console.log(`[Host] Created Room #${pin} (Host: ${data.hostId || 'Guest'}) for Quiz: "${data.quiz?.title}"`);
         socket.emit('room_created', { pin, hostSecret, quiz: data.quiz });
       });
 
@@ -71,7 +102,7 @@ class QuizEngine {
           room.hostDisconnectTimer = null;
         }
 
-        // Clean up old socket entry if any
+        // Clean up old host socket mapping
         if (room.hostSocketId && room.hostSocketId !== socket.id) {
           this.socketToRoom.delete(room.hostSocketId);
         }
@@ -81,36 +112,30 @@ class QuizEngine {
         this.socketToRoom.set(socket.id, { pin, role: 'host' });
         socket.join(pin);
 
-        console.log(`[Host] RECONNECTED to Room #${pin}`);
+        console.log(`[Host] Reconnected and reclaimed Room #${pin} (Socket: ${socket.id})`);
 
-        const playerList = Array.from(room.players.values())
-          .filter(p => !p.disconnected)
-          .map(p => ({
-            name: p.name,
-            score: p.score,
-            avgTimeMs: p.avgTimeMs
-          }));
-
+        // Compute leaderboard
         const leaderboard = Array.from(room.players.values())
           .map(p => ({
             name: p.name,
             score: p.score,
-            avgTimeMs: p.avgTimeMs || 0,
+            avgTimeMs: p.avgTimeMs || (p.answersSubmittedCount > 0 ? Math.round(p.totalResponseTimeMs / p.answersSubmittedCount) : 0),
             answersCount: p.answersSubmittedCount
           }))
           .sort((a, b) => b.score - a.score);
 
-        let remainingTime = room.timeLimit || 20;
-        if (room.state === 'QUESTION_ACTIVE' && room.questionStartTime) {
-          const elapsed = Date.now() - room.questionStartTime;
-          remainingTime = Math.max(0, room.timeLimit - Math.floor(elapsed / 1000));
-        }
-
         const totalVotes = Array.from(room.players.values()).filter(p => p.currentAnswer !== null).length;
+
+        // Calculate remaining question time if question is active
+        let remainingTime = room.timeLimit;
+        if (room.state === 'QUESTION_ACTIVE' && room.questionStartTime) {
+          const elapsedSec = Math.floor((Date.now() - room.questionStartTime) / 1000);
+          remainingTime = Math.max(0, room.timeLimit - elapsedSec);
+        }
 
         socket.emit('host_reconnect_success', {
           pin,
-          hostSecret,
+          hostSecret: room.hostSecret,
           quiz: room.quiz,
           state: room.state,
           currentQuestionIndex: room.currentQuestionIndex,
@@ -120,93 +145,59 @@ class QuizEngine {
           remainingTime,
           voteCounts: room.voteCounts,
           totalVotes,
-          players: playerList,
+          players: Array.from(room.players.values()).map(p => ({
+            name: p.name,
+            score: p.score,
+            avgTimeMs: p.avgTimeMs || 0
+          })),
           leaderboard
         });
 
-        // Notify participants that host is back
-        this.io.to(pin).emit('host_reconnected');
+        // Notify room that host is back online
+        this.io.to(pin).emit('host_status_update', { online: true });
       });
 
-      // ================= 2. PLAYER: JOIN / REJOIN ROOM =================
+      // ================= 2. PLAYER: JOIN ROOM (Zero Login / Frictionless) =================
       socket.on('player_join_room', (data) => {
-        const { pin, name } = data;
+        const pin = data.pin;
+        const name = (data.name || '').trim();
+
         if (!pin || !name) {
-          socket.emit('join_error', { message: 'PIN and nickname are required.' });
+          socket.emit('join_error', { message: 'PIN and Name are required.' });
           return;
         }
 
         const room = this.rooms.get(pin);
         if (!room) {
-          socket.emit('join_error', { message: `Room #${pin} was not found. Please verify the 6-digit PIN.` });
+          socket.emit('join_error', { message: `Room #${pin} does not exist or has ended.` });
           return;
         }
 
-        if (room.state === 'FINISHED') {
-          socket.emit('join_error', { message: `This quiz has already ended.` });
-          return;
-        }
-
-        // ---- Check for existing disconnected player with same name (REJOIN) ----
-        let existingPlayer = null;
-        let existingOldSocketId = null;
-        for (const [sid, p] of room.players.entries()) {
-          if (p.name.trim().toLowerCase() === name.trim().toLowerCase()) {
-            existingPlayer = p;
-            existingOldSocketId = sid;
+        // Check for reconnecting player
+        let existingPlayerKey = null;
+        for (const [sId, p] of room.players.entries()) {
+          if (p.name.toLowerCase() === name.toLowerCase()) {
+            existingPlayerKey = sId;
             break;
           }
         }
 
-        if (existingPlayer) {
-          if (!existingPlayer.disconnected && existingOldSocketId !== socket.id) {
-            socket.emit('join_error', {
-              message: `The nickname "${name.trim()}" is already in use by an active player in this room. Please pick a different name.`
-            });
-            return;
-          }
+        let playerObj;
+        if (existingPlayerKey) {
+          const oldPlayer = room.players.get(existingPlayerKey);
+          room.players.delete(existingPlayerKey);
+          this.socketToRoom.delete(existingPlayerKey);
 
-          // REJOIN: move entry to new socket id
-          room.players.delete(existingOldSocketId);
-          this.socketToRoom.delete(existingOldSocketId);
-
-          existingPlayer.id = socket.id;
-          existingPlayer.disconnected = false;
-          room.players.set(socket.id, existingPlayer);
-          this.socketToRoom.set(socket.id, { pin, role: 'player', name: existingPlayer.name });
-          socket.join(pin);
-
-          console.log(`[Player] "${existingPlayer.name}" REJOINED Room #${pin} (score: ${existingPlayer.score})`);
-
-          // Confirm rejoin and send current quiz state
-          socket.emit('join_success', {
-            pin,
-            name: existingPlayer.name,
-            quizTitle: room.quiz.title,
-            state: room.state,
-            score: existingPlayer.score,
-            isRejoin: true
-          });
-
-          // Restore current state for the rejoined player
-          this._sendCurrentStateToPlayer(socket, room);
-
-          // Notify everyone
-          const playerList = Array.from(room.players.values())
-            .filter(p => !p.disconnected)
-            .map(p => ({ name: p.name, score: p.score, avgTimeMs: p.avgTimeMs }));
-          this.io.to(pin).emit('player_rejoined', { players: playerList, totalPlayers: playerList.length, name: existingPlayer.name });
-
-        } else {
-          // FRESH JOIN
-          if (room.state !== 'LOBBY') {
-            socket.emit('join_error', { message: `This quiz is already in progress. You can only rejoin if you were previously connected.` });
-            return;
-          }
-
-          const playerObj = {
+          playerObj = {
+            ...oldPlayer,
             id: socket.id,
-            name: name.trim(),
+            disconnected: false
+          };
+          console.log(`[Player Rejoin] "${name}" rejoined Room #${pin}`);
+        } else {
+          playerObj = {
+            id: socket.id,
+            name,
             score: 0,
             totalResponseTimeMs: 0,
             answersSubmittedCount: 0,
@@ -214,31 +205,32 @@ class QuizEngine {
             currentAnswer: null,
             disconnected: false
           };
-
-          room.players.set(socket.id, playerObj);
-          this.socketToRoom.set(socket.id, { pin, role: 'player', name: playerObj.name });
-          socket.join(pin);
-
-          console.log(`[Player] "${playerObj.name}" joined Room #${pin} (Total: ${room.players.size})`);
-
-          socket.emit('join_success', {
-            pin,
-            name: playerObj.name,
-            quizTitle: room.quiz.title,
-            state: room.state,
-            score: 0,
-            isRejoin: false
-          });
-
-          const playerList = Array.from(room.players.values())
-            .filter(p => !p.disconnected)
-            .map(p => ({ name: p.name, score: p.score, avgTimeMs: p.avgTimeMs }));
-
-          this.io.to(room.pin).emit('player_joined', {
-            players: playerList,
-            totalPlayers: playerList.length
-          });
+          console.log(`[Player Join] "${name}" joined Room #${pin}`);
         }
+
+        room.players.set(socket.id, playerObj);
+        this.socketToRoom.set(socket.id, { pin, role: 'player', name });
+        socket.join(pin);
+
+        socket.emit('join_success', {
+          pin,
+          name,
+          quizTitle: room.quiz?.title,
+          state: room.state,
+          score: playerObj.score,
+          isRejoin: !!existingPlayerKey
+        });
+
+        // Broadcast updated player list to Host
+        const playerList = Array.from(room.players.values()).map(p => ({
+          name: p.name,
+          score: p.score,
+          avgTimeMs: p.avgTimeMs || 0
+        }));
+        this.io.to(room.hostSocketId).emit('player_list_update', { players: playerList });
+
+        // Send current question state if active
+        this._sendCurrentStateToPlayer(socket, room, playerObj);
       });
 
       // ================= 3. HOST: START QUESTION =================
@@ -247,7 +239,7 @@ class QuizEngine {
         const room = this.rooms.get(pin);
         if (!room || room.hostSocketId !== socket.id) return;
 
-        const optionsCount = Array.isArray(data.options) ? data.options.length : 4;
+        const optionsCount = (data.options && data.options.length) || 4;
         room.state = 'QUESTION_ACTIVE';
         room.currentQuestionIndex = data.questionIndex;
         room.currentPoints = parseInt(data.points) || 1000;
@@ -267,7 +259,7 @@ class QuizEngine {
           player.currentAnswer = null;
         });
 
-        console.log(`[Room #${pin}] Started Question ${data.questionIndex + 1} (${room.currentPoints} pts, Correct: [${room.correctIndices.join(', ')}]): "${data.question}"`);
+        console.log(`[Room #${pin}] Question ${data.questionIndex + 1} started.`);
 
         this.io.to(pin).emit('question_started', {
           questionIndex: data.questionIndex,
@@ -280,14 +272,14 @@ class QuizEngine {
         });
       });
 
-      // ================= 4. PLAYER: SUBMIT ANSWER (Supports Multiple Selections) =================
+      // ================= 4. PLAYER: SUBMIT ANSWER =================
       socket.on('player_submit_answer', (data) => {
         const pin = data.pin;
         const room = this.rooms.get(pin);
         if (!room || room.state !== 'QUESTION_ACTIVE') return;
 
         const player = room.players.get(socket.id);
-        if (!player || player.currentAnswer !== null) return; // Ignore duplicate answer
+        if (!player || player.currentAnswer !== null) return;
 
         let optionIndices = [];
         if (Array.isArray(data.optionIndices)) {
@@ -307,7 +299,6 @@ class QuizEngine {
         player.answersSubmittedCount += 1;
         player.avgTimeMs = Math.round(player.totalResponseTimeMs / player.answersSubmittedCount);
 
-        // Update vote distribution counts
         optionIndices.forEach(idx => {
           if (idx >= 0 && idx < room.voteCounts.length) {
             room.voteCounts[idx]++;
@@ -316,11 +307,15 @@ class QuizEngine {
 
         const totalVotes = Array.from(room.players.values()).filter(p => p.currentAnswer !== null).length;
 
-        // Broadcast live vote distribution to Host
         this.io.to(room.hostSocketId).emit('live_vote_update', {
           voteCounts: room.voteCounts,
           totalVotes,
           totalPlayers: room.players.size
+        });
+
+        socket.emit('answer_received', {
+          optionIndices,
+          responseTimeMs
         });
       });
 
@@ -334,8 +329,8 @@ class QuizEngine {
         this.io.to(pin).emit('answers_locked');
       });
 
-      // ================= 6. HOST: REVEAL CORRECT ANSWER & BROADCAST RESULTS =================
-      socket.on('host_reveal_correct_answer', (data) => {
+      // ================= 6. HOST: REVEAL ANSWER & CALCULATE SCORES =================
+      socket.on('host_reveal_answer', (data) => {
         const pin = data.pin;
         const room = this.rooms.get(pin);
         if (!room || room.hostSocketId !== socket.id) return;
@@ -349,12 +344,11 @@ class QuizEngine {
           correctIndices = room.correctIndices || [0];
         }
 
+        room.correctIndices = correctIndices;
         room.state = 'ANSWER_REVEALED';
         const totalPoints = room.currentPoints || 1000;
         const numCorrect = Math.max(1, correctIndices.length);
-        const maxOptionPoints = Math.round(totalPoints / numCorrect);
 
-        // Map of results per socket for guaranteed sync
         const playerResults = {};
 
         room.players.forEach(player => {
@@ -362,8 +356,7 @@ class QuizEngine {
             ? player.currentAnswer.optionIndices.map(Number)
             : [];
 
-        const correctSelectedCount = selected.filter(idx => correctIndices.includes(idx)).length;
-          // Any wrong answer in selection disqualifies the entire answer (Slido-style strict mode)
+          const correctSelectedCount = selected.filter(idx => correctIndices.includes(idx)).length;
           const hasWrongAnswer = selected.some(idx => !correctIndices.includes(idx));
           const isMultiCorrect = correctIndices.length > 1;
 
@@ -371,11 +364,9 @@ class QuizEngine {
           let pointsEarned = 0;
 
           if (selected.length === 0 || hasWrongAnswer) {
-            // Submitted nothing OR chose a wrong option → 0
             isCorrect = false;
             pointsEarned = 0;
           } else if (!isMultiCorrect) {
-            // Single-correct question: standard check
             isCorrect = correctIndices.includes(selected[0]);
             if (isCorrect) {
               const timeLimitMs = room.timeLimit * 1000;
@@ -385,13 +376,11 @@ class QuizEngine {
               player.score += pointsEarned;
             }
           } else {
-            // Multi-correct question: no wrong picks allowed; partial credit per correct pick
-            isCorrect = correctSelectedCount > 0; // got at least one right (and no wrong)
+            isCorrect = correctSelectedCount > 0;
             if (isCorrect) {
               const timeLimitMs = room.timeLimit * 1000;
               const elapsedMs = Math.min(timeLimitMs, Math.max(0, player.currentAnswer.responseTimeMs));
               const remainingRatio = Math.max(0.2, (timeLimitMs - elapsedMs) / timeLimitMs);
-              // Points per correct option = totalPoints / numCorrect (evenly divided)
               const pointsPerCorrectOption = Math.round(totalPoints / numCorrect);
               pointsEarned = Math.round(correctSelectedCount * pointsPerCorrectOption * remainingRatio);
               player.score += pointsEarned;
@@ -412,7 +401,6 @@ class QuizEngine {
           };
         });
 
-        // Compute updated sorted leaderboard
         const leaderboard = Array.from(room.players.values())
           .map(p => ({
             name: p.name,
@@ -422,10 +410,8 @@ class QuizEngine {
           }))
           .sort((a, b) => b.score - a.score);
 
-        // Broadcast correct answers AND direct verified player results to all
         this.io.to(pin).emit('correct_answer_revealed', {
           correctIndices,
-          correctIndex: correctIndices[0],
           playerResults,
           leaderboard
         });
@@ -453,7 +439,7 @@ class QuizEngine {
       });
 
       // ================= 8. HOST: FINISH QUIZ =================
-      socket.on('host_finish_quiz', (data) => {
+      socket.on('host_finish_quiz', async (data) => {
         const pin = data.pin;
         const room = this.rooms.get(pin);
         if (!room || room.hostSocketId !== socket.id) return;
@@ -469,10 +455,13 @@ class QuizEngine {
           .sort((a, b) => b.score - a.score);
 
         this.io.to(pin).emit('quiz_finished', { leaderboard });
+
+        // Save session to database
+        await this.saveSessionToDatabase(room);
       });
 
-      // ================= 9. HOST: END ROOM (Explicit Termination) =================
-      socket.on('host_end_room', (data) => {
+      // ================= 9. HOST: END ROOM =================
+      socket.on('host_end_room', async (data) => {
         const pin = data.pin;
         const room = this.rooms.get(pin);
         if (!room) return;
@@ -480,59 +469,58 @@ class QuizEngine {
 
         if (room.hostDisconnectTimer) {
           clearTimeout(room.hostDisconnectTimer);
-          room.hostDisconnectTimer = null;
         }
 
-        this.io.to(pin).emit('room_ended');
+        await this.saveSessionToDatabase(room);
+
+        this.io.to(pin).emit('room_closed', { message: 'The host has ended this live room.' });
+
+        for (const [playerId] of room.players.entries()) {
+          this.socketToRoom.delete(playerId);
+        }
+        this.socketToRoom.delete(room.hostSocketId);
         this.rooms.delete(pin);
-        console.log(`[Host] Room #${pin} explicitly terminated by host.`);
+
+        console.log(`[Host] Room #${pin} explicitly closed.`);
       });
 
-      // ================= 10. DISCONNECT HANDLER (With Host 60s Grace Period) =================
+      // ================= 10. DISCONNECT HANDLING =================
       socket.on('disconnect', () => {
-        const info = this.socketToRoom.get(socket.id);
-        if (!info) return;
+        const session = this.socketToRoom.get(socket.id);
+        if (!session) return;
 
-        const { pin, role, name } = info;
+        const { pin, role, name } = session;
         const room = this.rooms.get(pin);
+        if (!room) return;
 
-        if (room) {
-          if (role === 'host') {
-            console.log(`[Host] Disconnected from Room #${pin}. Starting 60s recovery grace period...`);
-            room.hostConnected = false;
+        if (role === 'host') {
+          room.hostConnected = false;
+          console.log(`[Host Disconnected] Room #${pin}. Starting 60s grace period.`);
+          this.io.to(pin).emit('host_status_update', { online: false, message: 'Host disconnected. Waiting for reconnection...' });
 
-            // Notify participants that host has disconnected temporarily
-            this.io.to(pin).emit('host_temporarily_disconnected', {
-              gracePeriodSeconds: 60
-            });
-
-            // Start 60s timer before terminating the room
-            if (room.hostDisconnectTimer) clearTimeout(room.hostDisconnectTimer);
-            room.hostDisconnectTimer = setTimeout(() => {
-              const currentRoom = this.rooms.get(pin);
-              if (currentRoom && !currentRoom.hostConnected) {
-                console.log(`[Host Grace Expired] Room #${pin} automatically closed after 60s.`);
-                this.io.to(pin).emit('room_ended');
-                this.rooms.delete(pin);
+          room.hostDisconnectTimer = setTimeout(async () => {
+            if (!room.hostConnected) {
+              console.log(`[Host Timeout] Room #${pin} closed after 60s without host reconnection.`);
+              await this.saveSessionToDatabase(room);
+              this.io.to(pin).emit('room_closed', { message: 'Host did not reconnect in time. Room closed.' });
+              for (const [playerId] of room.players.entries()) {
+                this.socketToRoom.delete(playerId);
               }
-            }, 60000);
-
-          } else if (role === 'player') {
-            // Soft-delete: keep player data for rejoin, just mark disconnected
-            const player = room.players.get(socket.id);
-            if (player) {
-              player.disconnected = true;
-              console.log(`[Player] "${name}" disconnected from Room #${pin} (score preserved: ${player.score})`);
+              this.socketToRoom.delete(room.hostSocketId);
+              this.rooms.delete(pin);
             }
-
-            const playerList = Array.from(room.players.values())
-              .filter(p => !p.disconnected)
-              .map(p => ({ name: p.name, score: p.score, avgTimeMs: p.avgTimeMs }));
-
-            this.io.to(pin).emit('player_left', {
-              players: playerList,
-              totalPlayers: playerList.length
-            });
+          }, 60000);
+        } else if (role === 'player') {
+          const player = room.players.get(socket.id);
+          if (player) {
+            player.disconnected = true;
+            console.log(`[Player Disconnected] "${name}" in Room #${pin}`);
+            const playerList = Array.from(room.players.values()).map(p => ({
+              name: p.name,
+              score: p.score,
+              avgTimeMs: p.avgTimeMs || 0
+            }));
+            this.io.to(room.hostSocketId).emit('player_list_update', { players: playerList });
           }
         }
 
@@ -541,50 +529,36 @@ class QuizEngine {
     });
   }
 
-  // ================= HELPER: Send current room state to a rejoined player =================
-  _sendCurrentStateToPlayer(socket, room) {
-    const leaderboard = Array.from(room.players.values())
-      .map(p => ({
-        name: p.name,
-        score: p.score,
-        avgTimeMs: p.avgTimeMs || 0,
-        answersCount: p.answersSubmittedCount
-      }))
-      .sort((a, b) => b.score - a.score);
+  _sendCurrentStateToPlayer(socket, room, player) {
+    if (room.state === 'QUESTION_ACTIVE' || room.state === 'ANSWERS_LOCKED') {
+      const q = room.quiz?.questions?.[room.currentQuestionIndex];
+      if (q) {
+        const elapsedSec = Math.floor((Date.now() - room.questionStartTime) / 1000);
+        const remainingTime = Math.max(1, room.timeLimit - elapsedSec);
 
-    switch (room.state) {
-      case 'LOBBY':
-        // Already handled by join_success — nothing extra needed
-        break;
-
-      case 'QUESTION_ACTIVE': {
-        const q = room.quiz.questions[room.currentQuestionIndex];
-        const elapsed = Date.now() - room.questionStartTime;
-        const remainingSeconds = Math.max(0, room.timeLimit - Math.floor(elapsed / 1000));
         socket.emit('question_started', {
           questionIndex: room.currentQuestionIndex,
           totalQuestions: room.quiz.questions.length,
           question: q.question,
           options: q.options,
-          timeLimit: remainingSeconds, // remaining time only
+          timeLimit: remainingTime,
           points: room.currentPoints,
           correctCount: room.correctIndices.length
         });
-        break;
       }
-
-      case 'ANSWERS_LOCKED':
-        socket.emit('answers_locked');
-        break;
-
-      case 'ANSWER_REVEALED':
-      case 'LEADERBOARD':
-        socket.emit('leaderboard_update', { leaderboard });
-        break;
-
-      case 'FINISHED':
-        socket.emit('quiz_finished', { leaderboard });
-        break;
+    } else if (room.state === 'ANSWER_REVEALED') {
+      socket.emit('correct_answer_revealed', {
+        correctIndices: room.correctIndices,
+        playerResults: {},
+        leaderboard: []
+      });
+    } else if (room.state === 'FINISHED') {
+      socket.emit('quiz_finished', {
+        leaderboard: Array.from(room.players.values()).map(p => ({
+          name: p.name,
+          score: p.score
+        }))
+      });
     }
   }
 }

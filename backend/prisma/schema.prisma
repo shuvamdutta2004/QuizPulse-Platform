@@ -10,11 +10,28 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 1. Quiz Model
+// 1. Host Account Model
+model Host {
+  id        String        @id @default(cuid())
+  email     String        @unique
+  password  String
+  name      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  quizzes   Quiz[]
+  sessions  GameSession[]
+
+  @@map("hosts")
+}
+
+// 2. Quiz Model
 model Quiz {
   id          String        @id @default(cuid())
   title       String
   description String?
+  hostId      String?
+  host        Host?         @relation(fields: [hostId], references: [id], onDelete: Cascade)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -24,7 +41,7 @@ model Quiz {
   @@map("quizzes")
 }
 
-// 2. Question Model
+// 3. Question Model
 model Question {
   id         String   @id @default(cuid())
   quizId     String
@@ -32,6 +49,7 @@ model Question {
   question   String
   timeLimit  Int      @default(20)
   order      Int      @default(0)
+  points     Int      @default(1000)
   createdAt  DateTime @default(now())
 
   options    Option[]
@@ -39,7 +57,7 @@ model Question {
   @@map("questions")
 }
 
-// 3. Option Model
+// 4. Option Model
 model Option {
   id         String   @id @default(cuid())
   questionId String
@@ -50,12 +68,16 @@ model Option {
   @@map("options")
 }
 
-// 4. Game Session (Live Room) Model
+// 5. Game Session (Live Room) Model
 model GameSession {
   id          String        @id @default(cuid())
   pin         String
+  hostId      String?
+  host        Host?         @relation(fields: [hostId], references: [id], onDelete: SetNull)
+  hostSecret  String?
   quizId      String?
   quiz        Quiz?         @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  quizTitle   String?
   state       String        @default("LOBBY")
   createdAt   DateTime      @default(now())
   endedAt     DateTime?
@@ -65,13 +87,14 @@ model GameSession {
   @@map("game_sessions")
 }
 
-// 5. Participant & Score Model
+// 6. Participant & Score Model
 model Participant {
   id        String      @id @default(cuid())
   sessionId String
   session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   name      String
   score     Int         @default(0)
+  avgTimeMs Int?        @default(0)
   joinedAt  DateTime    @default(now())
 
   @@map("participants")

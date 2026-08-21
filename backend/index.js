@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const http = require('http');
 const socketio = require('socket.io');
 const cors = require('cors');
@@ -6,6 +6,8 @@ require('dotenv').config();
 
 const { QuizEngine } = require('./quizEngine');
 const { createQuestionRouter } = require('./routes/createQuestion.routes');
+const { authRouter } = require('./routes/auth.routes');
+const { hostRouter } = require('./routes/host.routes');
 const { prisma } = require('./prisma/client');
 
 const app = express();
@@ -35,7 +37,9 @@ app.get('/health', (req, res) => {
   res.status(200).send('OK');
 });
 
-// Mount Quiz Question Routes
+// Mount Routes
+app.use('/auth', authRouter);
+app.use('/host', hostRouter);
 app.use('/question', createQuestionRouter);
 
 // Create HTTP Server & Attach Socket.io
