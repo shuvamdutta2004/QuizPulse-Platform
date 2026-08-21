@@ -715,22 +715,32 @@ function PlayGameContent() {
             </div>
           </div>
 
-          {/* Top 5 Leaderboard Card with Average Speed */}
+          {/* Top 5 Leaderboard Card with Medal UI */}
           <div className="card" style={{ padding: '18px 16px' }}>
             <div style={{
               fontSize: '0.85rem',
-              fontWeight: 700,
+              fontWeight: 800,
               color: '#0f172a',
               textTransform: 'uppercase',
               letterSpacing: '0.4px',
-              marginBottom: '12px'
+              marginBottom: '12px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
             }}>
-              Top 5 Leaderboard
+              <span>Top 5 Leaderboard</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
+                {leaderboard.length} {leaderboard.length === 1 ? 'Player' : 'Players'}
+              </span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {top5.map((entry, idx) => {
                 const isMe = entry.name === name.trim();
+                const isGold = idx === 0;
+                const isSilver = idx === 1;
+                const isBronze = idx === 2;
+
                 return (
                   <div
                     key={idx}
@@ -738,25 +748,61 @@ function PlayGameContent() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '8px 12px',
-                      backgroundColor: isMe ? '#f0fdf4' : idx === 0 ? '#f8fafc' : '#ffffff',
-                      border: isMe ? '1px solid #86efac' : '1px solid #e2e8f0',
-                      borderRadius: '6px',
-                      fontSize: '0.85rem'
+                      padding: '10px 12px',
+                      backgroundColor: isMe
+                        ? '#f0fdf4'
+                        : isGold
+                        ? '#fffbeb'
+                        : isSilver
+                        ? '#f8fafc'
+                        : isBronze
+                        ? '#fff7ed'
+                        : '#ffffff',
+                      border: isMe
+                        ? '1.5px solid #86efac'
+                        : isGold
+                        ? '1.5px solid #fcd34d'
+                        : isSilver
+                        ? '1.5px solid #cbd5e1'
+                        : isBronze
+                        ? '1.5px solid #fdba74'
+                        : '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '0.88rem'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span style={{
-                        width: '20px',
-                        height: '20px',
-                        borderRadius: '4px',
-                        backgroundColor: idx === 0 ? '#16a34a' : '#e2e8f0',
-                        color: idx === 0 ? '#ffffff' : '#475569',
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '50%',
+                        backgroundColor: isGold
+                          ? '#fef08a'
+                          : isSilver
+                          ? '#e2e8f0'
+                          : isBronze
+                          ? '#fed7aa'
+                          : '#f1f5f9',
+                        color: isGold
+                          ? '#854d0e'
+                          : isSilver
+                          ? '#334155'
+                          : isBronze
+                          ? '#9a3412'
+                          : '#64748b',
+                        border: isGold
+                          ? '1px solid #eab308'
+                          : isSilver
+                          ? '1px solid #94a3b8'
+                          : isBronze
+                          ? '1px solid #f97316'
+                          : '1px solid #cbd5e1',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '0.75rem',
-                        fontWeight: 700
+                        fontSize: '0.78rem',
+                        fontWeight: 900,
+                        flexShrink: 0
                       }}>
                         {idx + 1}
                       </span>
@@ -770,7 +816,7 @@ function PlayGameContent() {
                           {(entry.avgTimeMs / 1000).toFixed(1)}s
                         </span>
                       ) : null}
-                      <span style={{ fontWeight: 700, color: '#16a34a' }}>
+                      <span style={{ fontWeight: 800, color: '#16a34a' }}>
                         {entry.score.toLocaleString()} pts
                       </span>
                     </div>
@@ -783,30 +829,31 @@ function PlayGameContent() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '8px 12px',
+                  padding: '10px 12px',
                   backgroundColor: '#f0fdf4',
-                  border: '1px dashed #86efac',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
+                  border: '1.5px dashed #86efac',
+                  borderRadius: '8px',
+                  fontSize: '0.88rem',
                   marginTop: '4px'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '4px',
+                      width: '26px',
+                      height: '26px',
+                      borderRadius: '50%',
                       backgroundColor: '#16a34a',
                       color: '#ffffff',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: '0.7rem',
-                      fontWeight: 700
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      flexShrink: 0
                     }}>
                       {rank}
                     </span>
                     <span style={{ fontWeight: 800, color: '#15803d' }}>
-                      {name} (You)
+                      {name} (Your Rank)
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -815,7 +862,7 @@ function PlayGameContent() {
                         {(myAvgSpeedMs / 1000).toFixed(1)}s
                       </span>
                     )}
-                    <span style={{ fontWeight: 700, color: '#16a34a' }}>
+                    <span style={{ fontWeight: 800, color: '#16a34a' }}>
                       {score.toLocaleString()} pts
                     </span>
                   </div>
@@ -823,7 +870,7 @@ function PlayGameContent() {
               )}
             </div>
 
-            <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.75rem', marginTop: '12px' }}>
+            <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.75rem', marginTop: '14px' }}>
               Waiting for host to launch next question...
             </div>
           </div>

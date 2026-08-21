@@ -1039,46 +1039,127 @@ export default function HostPage() {
 
         {roomState === 'LEADERBOARD' && (
           <div className="card" style={{ padding: '32px', textAlign: 'center' }}>
-            <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
+            <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
               Live Speed Leaderboard
             </h2>
             <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '24px' }}>
-              After Question {currentQIndex + 1} of {editingQuiz.questions.length}
+              Question {currentQIndex + 1} of {editingQuiz.questions.length} • All {leaderboard.length} {leaderboard.length === 1 ? 'Participant' : 'Participants'}
             </p>
 
-            <div style={{ maxWidth: '600px', margin: '0 auto 28px auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {leaderboard.slice(0, 10).map((entry, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: idx === 0 ? '#fef3c7' : idx === 1 ? '#f1f5f9' : idx === 2 ? '#ffedd5' : '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    fontWeight: 700
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#475569', minWidth: '24px' }}>
-                      #{idx + 1}
-                    </span>
-                    <span style={{ color: '#0f172a' }}>{entry.name}</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    {entry.avgTimeMs ? (
-                      <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
-                        {(entry.avgTimeMs / 1000).toFixed(2)}s avg
+            <div style={{
+              maxWidth: '680px',
+              margin: '0 auto 28px auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              maxHeight: '480px',
+              overflowY: 'auto',
+              paddingRight: '6px'
+            }}>
+              {leaderboard.map((entry, idx) => {
+                const isGold = idx === 0;
+                const isSilver = idx === 1;
+                const isBronze = idx === 2;
+
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '12px 18px',
+                      borderRadius: '10px',
+                      backgroundColor: isGold
+                        ? '#fffbeb'
+                        : isSilver
+                        ? '#f8fafc'
+                        : isBronze
+                        ? '#fff7ed'
+                        : '#ffffff',
+                      border: isGold
+                        ? '1.5px solid #fcd34d'
+                        : isSilver
+                        ? '1.5px solid #cbd5e1'
+                        : isBronze
+                        ? '1.5px solid #fdba74'
+                        : '1px solid #e2e8f0',
+                      fontWeight: 700,
+                      boxShadow: isGold
+                        ? '0 2px 6px rgba(245, 158, 11, 0.12)'
+                        : 'none'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                      <div style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.85rem',
+                        fontWeight: 900,
+                        backgroundColor: isGold
+                          ? '#fef08a'
+                          : isSilver
+                          ? '#e2e8f0'
+                          : isBronze
+                          ? '#fed7aa'
+                          : '#f1f5f9',
+                        color: isGold
+                          ? '#854d0e'
+                          : isSilver
+                          ? '#334155'
+                          : isBronze
+                          ? '#9a3412'
+                          : '#64748b',
+                        border: isGold
+                          ? '1px solid #eab308'
+                          : isSilver
+                          ? '1px solid #94a3b8'
+                          : isBronze
+                          ? '1px solid #f97316'
+                          : '1px solid #cbd5e1',
+                        flexShrink: 0
+                      }}>
+                        {idx + 1}
+                      </div>
+                      <div style={{ textAlign: 'left' }}>
+                        <span style={{ color: '#0f172a', fontSize: '1rem', fontWeight: 700 }}>
+                          {entry.name}
+                        </span>
+                        {isGold && (
+                          <span style={{ marginLeft: '8px', fontSize: '0.72rem', fontWeight: 800, color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 6px', borderRadius: '4px' }}>
+                            1st Place
+                          </span>
+                        )}
+                        {isSilver && (
+                          <span style={{ marginLeft: '8px', fontSize: '0.72rem', fontWeight: 800, color: '#475569', backgroundColor: '#e2e8f0', padding: '2px 6px', borderRadius: '4px' }}>
+                            2nd Place
+                          </span>
+                        )}
+                        {isBronze && (
+                          <span style={{ marginLeft: '8px', fontSize: '0.72rem', fontWeight: 800, color: '#c2410c', backgroundColor: '#ffedd5', padding: '2px 6px', borderRadius: '4px' }}>
+                            3rd Place
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
+                      {entry.avgTimeMs ? (
+                        <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>
+                          {(entry.avgTimeMs / 1000).toFixed(2)}s avg
+                        </span>
+                      ) : null}
+                      <span style={{ color: '#059669', fontSize: '1.1rem', fontWeight: 800 }}>
+                        {entry.score.toLocaleString()} pts
                       </span>
-                    ) : null}
-                    <span style={{ color: '#059669', fontSize: '1.05rem', fontWeight: 800 }}>
-                      {entry.score} pts
-                    </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
